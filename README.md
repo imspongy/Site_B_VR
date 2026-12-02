@@ -8,8 +8,8 @@ Walk the island in full 6DOF VR, pick up anything with your own hands, aim guns 
 and push, swing, and throw things with the game's original physics. 
 
 It is built on the [OpenTrespasser](https://github.com/OpenTrespasser/JurassicParkTrespasser) source code,
-with a new Direct3D 11 renderer made for VR. It works with any SteamVR headset (Valve Index, Steam Frame, HTC Vive,
-Meta Quest via Link, Air Link or Virtual Desktop, PlayStation VR2, Pico, WMR, etc.).
+with a new Direct3D 11 renderer made for VR. It works with any SteamVR headset (Valve Index, Steam Frame, 
+Meta Quest via Link, Air Link or Virtual Desktop, PlayStation VR2, Oculus Rift, Pimax, HTC Vive, Pico, WMR headsets, etc.).
 
 A huge thank you to the makers of Open Trespasser and the TresCom community. My small, Claude assisted effort wouldn't be possible without the years of work they've put in to revitalizing this game. I'd also like to thank Research Indicates for his legendary Lets Play of Trespasser which inspired me to make this mod.
 
