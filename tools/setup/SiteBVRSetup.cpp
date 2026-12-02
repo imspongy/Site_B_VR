@@ -30,6 +30,7 @@
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "uuid.lib")
+#pragma comment(lib, "advapi32.lib")
 #pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
 namespace fs = std::filesystem;
@@ -506,6 +507,19 @@ static void Work(SJob job)
 	{
 		fs::path p_data_dest = job.pDest / L"data";
 		bool b_have_game = fs::exists(p_data_dest / L"menu" / L"tpassintro.smk", ec);
+		if (!b_have_game && job.pSource.empty())
+		{
+			// An install made by hand, or an older layout: the game's data folder wherever it is
+			// under the install folder.
+			fs::path p_found;
+			if (bFindDataInFolder(job.pDest, 1, p_found))
+			{
+				p_data_dest = p_found;
+				b_have_game = true;
+			}
+		}
+		if (job.pSource.empty() && b_have_game)
+			Log(L"Updating Site B VR in " + job.pDest.wstring() + L" (the game is already there).");
 
 		// ---- The game's files ----
 		if (!job.pSource.empty())
@@ -595,7 +609,8 @@ static void Work(SJob job)
 		}
 		if (!b_have_game)
 		{
-			Log(L"Choose your Trespasser CD, disc image or installed game first.");
+			Log(L"There's no game in " + job.pDest.wstring() + L" yet.");
+			Log(L"To update, set step 2 to the folder Site B VR is installed in.  To install, choose your game in step 1.");
 			break;
 		}
 
@@ -654,6 +669,15 @@ static void Work(SJob job)
 		if (!fs::exists(job.pDest / L"menu.tpa", ec))
 			CopyFileW((p_data_dest / L"Menu.tpa").c_str(), (job.pDest / L"menu.tpa").c_str(), TRUE);
 
+		{
+			HKEY hk;
+			if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\SiteBVR", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &hk, nullptr) == ERROR_SUCCESS)
+			{
+				std::wstring w = job.pDest.wstring();
+				RegSetValueExW(hk, L"InstallDir", 0, REG_SZ, (const BYTE*)w.c_str(), (DWORD)((w.size() + 1) * sizeof(wchar_t)));
+				RegCloseKey(hk);
+			}
+		}
 		MakeShortcut(job.pDest / L"OpenTrespasser.exe", job.pDest);
 		Log(L"Made a desktop shortcut, \"Site B VR\".");
 		if (!bSteamVRInstalled())
@@ -755,6 +779,27 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 			str_def = (fs::path(pz) / L"Games" / L"Site B VR").wstring();
 			CoTaskMemFree(pz);
 		}
+		bool b_known = false;
+		{
+			// Where it was installed last time.
+			wchar_t sz[MAX_PATH];
+			DWORD cb = sizeof(sz);
+			if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\SiteBVR", L"InstallDir", RRF_RT_REG_SZ, nullptr, sz, &cb) == ERROR_SUCCESS && sz[0])
+			{
+				str_def = sz;
+				b_known = true;
+			}
+			// Or the folder this setup was unzipped into, if the game is there (a manual install).
+			wchar_t sz_self[MAX_PATH];
+			GetModuleFileNameW(nullptr, sz_self, MAX_PATH);
+			fs::path p_here = fs::path(sz_self).parent_path();
+			std::error_code ec;
+			if (!b_known && fs::exists(p_here / L"data" / L"menu" / L"tpassintro.smk", ec))
+			{
+				str_def = p_here.wstring();
+				b_known = true;
+			}
+		}
 		hDest = Ctl(h, WC_EDITW, str_def.c_str(), ES_AUTOHSCROLL, 20, 174, 530, 26, ID_DEST, hFont);
 		Ctl(h, L"BUTTON", L"Change...", BS_PUSHBUTTON, 556, 173, 104, 28, ID_DEST_BROWSE, hFont);
 		hInstall = Ctl(h, L"BUTTON", L"Install", BS_DEFPUSHBUTTON, 20, 216, 120, 32, ID_INSTALL, hFont);
@@ -763,7 +808,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 		hProgress = Ctl(h, PROGRESS_CLASSW, L"", PBS_SMOOTH, 286, 222, 374, 20, ID_PROGRESS, hFont);
 		SendMessageW(hProgress, PBM_SETRANGE, 0, MAKELPARAM(0, 1000));
 		hLog = Ctl(h, WC_EDITW, L"", ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL | WS_BORDER, 20, 262, 640, 170, ID_LOG, hFont);
-		Log(L"If you already have Site B VR installed, leave step 1 empty and press Install to update the mod.");
+		if (b_known)
+			Log(L"Site B VR is installed in the folder in step 2.  To update it, just press Install (leave step 1 empty).");
+		else
+			Log(L"To update an existing install, leave step 1 empty, set step 2 to its folder and press Install.");
 		return 0;
 	}
 	case WM_COMMAND:

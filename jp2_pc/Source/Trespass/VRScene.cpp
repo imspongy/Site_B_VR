@@ -774,7 +774,7 @@ namespace
 				for (int j = 0; j < (int)pbm->afPositionRatios.uLen && j + pbm->iJoints < i_transforms; ++j)
 				{
 					int a = pbm->aiDoubleJointsA[j], b = pbm->aiDoubleJointsB[j];
-					if (a >= 10 && a <= 13 && b >= 10 && b <= 13)
+					if ((a >= 10 && a <= 13) || (b >= 10 && b <= 13))
 						au1_arm[j + pbm->iJoints] = 1;
 				}
 				au1_not_arm.assign(pbm->pampPolygons.uLen, 0);
@@ -782,12 +782,14 @@ namespace
 				for (uint u = 0; u < pbm->pampPolygons.uLen; u++)
 				{
 					const CMesh::SPolygon& mp = pbm->pampPolygons[u];
-					bool b_arm = mp.papmvVertices.uLen > 0;
-					for (uint v = 0; v < mp.papmvVertices.uLen && b_arm; v++)
+					// Kept if any corner moves with the arm (a polygon of the hand that also
+					// leans on another joint was being dropped: a finger drawn inside out).
+					bool b_arm = false;
+					for (uint v = 0; v < mp.papmvVertices.uLen && !b_arm; v++)
 					{
 						int i_pt = (int)(mp.papmvVertices[v]->pv3Point - pbm->pav3Points.atArray);
 						int i_j = (i_pt >= 0 && i_pt < (int)pbm->pauJoints.uLen) ? (int)pbm->pauJoints[i_pt] : -1;
-						b_arm = i_j >= 0 && i_j < i_transforms && au1_arm[i_j];
+						b_arm = i_j < 0 || i_j >= i_transforms || au1_arm[i_j];
 					}
 					au1_not_arm[u] = b_arm ? 0 : 1;
 					i_arm += b_arm;
